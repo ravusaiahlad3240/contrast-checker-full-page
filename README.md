@@ -1,4 +1,4 @@
-# Contrast Checker (Full Page), v4
+# Contrast Checker (Full Page), v4.0.16
 
 A Chrome extension that checks the color contrast of visible text on a whole page: the top page, iframes (including cross-origin frames and frames inside frames), SVG text, `<select>` values, and open shadow DOM. It works from the colors the browser actually paints, not from the CSS rules alone.
 
@@ -6,7 +6,7 @@ A Chrome extension that checks the color contrast of visible text on a whole pag
 
 1. Unzip the folder.
 2. Open `chrome://extensions`, turn on **Developer mode**.
-3. Click **Load unpacked** and pick the unzipped `contrast-checker-v4.0.14` folder.
+3. Click **Load unpacked** and pick the unzipped `contrast-checker-full-page` folder (the folder that contains `manifest.json`).
 4. Pin the extension from the puzzle-piece icon.
 
 ## Use
@@ -56,7 +56,8 @@ Every frame re-checks itself when its content changes, and it asks its parent ag
 - **Elements with `pointer-events: none`** are not in the browser's hit test, so an overlay with that setting is not detected. Text like that is marked review.
 - **Overlay detail is per cell.** The parent's grid is 8 × 8. A cover smaller than one cell can fall between samples.
 - **Scrolled-out content** inside a scroll box is counted as hidden, not checked. Scroll it into view and scan again.
-- **Text in `<canvas>` and images** is not checked. Text in **SVG** is checked when it is `<text>` or `<tspan>`.
+- **Text in `<canvas>` and images** is not checked. Text in **SVG** is checked from `<text>` elements; `<tspan>` pieces are covered by their parent `<text>`.
+- **Icons** drawn with icon fonts (private-use characters), bullets, arrows and other symbols with no letter or digit are ignored.
 - **Hover, focus, open-menu, and modal states** are not scanned. Open the state and scan again.
 - **Opacity** is approximated. Text is faded by its ancestors' opacity; the backgrounds behind a faded element are not faded in full detail.
 - **Non-text contrast** (borders, icons, focus rings, chart segments) is not checked.
@@ -74,16 +75,7 @@ Every frame re-checks itself when its content changes, and it asks its parent ag
 
 ## Tests
 
-The `test/` folder runs the scanner in real Chromium:
-
-```
-npm install playwright
-node test/run-test.js       # 31 cases: 21 original, 10 for loopholes found in v2
-node test/live-test.js      # live badge counts every frame; no re-checks when idle
-node test/extension-test.js # loads the unpacked extension and runs the popup's steps through chrome.scripting
-```
-
-`extension-test.js` makes a temporary copy of the extension with host access, so it can find the test tab. The shipped manifest uses `activeTab` only.
+The `test/` folder holds the earlier v2 test files (`cases.html`, `run-test.js`, `live-test.js`). They have not been updated for v4.0.16, so their results do not cover the latest changes.
 
 ## Changes in 4.0.3
 
@@ -151,3 +143,7 @@ node test/extension-test.js # loads the unpacked extension and runs the popup's 
 ## Changes in 4.0.16
 
 - **Only real text is checked.** Icon-font characters (private-use glyphs), bullets, arrows and other symbols with no letter or digit are ignored, so they no longer produce findings. Text in HTML and SVG is checked the same way.
+
+## Changes in 4.0.16 (this release)
+
+The v2 folder now holds version 4.0.16. Changes from v2 include: iframe and frame-in-frame checks, Excel and PDF exports, the "Explain an element" tool, SVG text checks, and the icon and symbol filter.
