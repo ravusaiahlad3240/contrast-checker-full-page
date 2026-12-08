@@ -146,4 +146,4 @@ The `test/` folder holds the earlier v2 test files (`cases.html`, `run-test.js`,
 
 ## Changes in 4.0.16 (this release)
 
-The v2 folder now holds version 4.0.16. Changes from v2 include: iframe and frame-in-frame checks, Excel and PDF exports, the "Explain an element" tool, SVG text checks, and the icon and symbol filter.
+This repository (`contrast-checker-full-page`) is version 4.0.16. Changes from v2 include: iframe and frame-in-frame checks, Excel and PDF exports, the "Explain an element" tool, SVG text checks, and the icon and symbol filter.
