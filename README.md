@@ -146,9 +146,9 @@ The `test/` folder holds the earlier v2 test files (`cases.html`, `run-test.js`,
 
 - **Only real text is checked.** Icon-font characters (private-use glyphs), bullets, arrows and other symbols with no letter or digit are ignored, so they no longer produce findings. Text in HTML and SVG is checked the same way.
 
-## Changes in 4.0.16
+## Changes from v2 to 4.0.16
 
-This repository (`contrast-checker-full-page`) is version 4.0.16. Changes from v2 include: iframe and frame-in-frame checks, Excel and PDF exports, the "Explain an element" tool, SVG text checks, and the icon and symbol filter.
+Changes from v2 include: iframe and frame-in-frame checks, Excel and PDF exports, the "Explain an element" tool, SVG text checks, and the icon and symbol filter.
 
 ## Changes in 4.0.17
 
