@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Contrast Checker (Full Page)",
-  "version": "4.0.25",
+  "version": "4.0.26",
   "description": "Checks the text content of the page, interactive and non-interactive, including iframes, for contrast, using the colors the browser actually paints.",
   "permissions": [
     "activeTab",
