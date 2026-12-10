@@ -1,4 +1,5 @@
-// scanner.js (v3)
+// scanner.js (v4.0.20): reads the whole page without scrolling. Off-screen text uses the colours of
+// its element and ancestors, and the parts that are on screen are checked against what covers them.
 // Injected into every frame. Exposes:
 //   __contrastScan()        -> async. Checks every visible text item in this frame. Asks the parent
 //                              frame (by postMessage, so it works across origins and redirects) what
@@ -55,6 +56,8 @@
     return false;
   }
   const MSG_LOGO = 'logotype: WCAG 1.4.3 exempts text that is part of a logo or brand name, so it is not judged';
+  // v4.0.18: a note, not a reason to send the item to review.
+  const MSG_OFF = 'part of this text is off the screen: its colours were read from the visible part, or from the element and its ancestors, and overlays off screen were not checked';
 
   // Effects the color stack cannot measure exactly.
   const UNMEASURED_RE = /^(background image|image|gradient|CSS filter|backdrop blur|blend mode|decorative|gradient-clipped)/;
@@ -337,7 +340,6 @@
       points.push({ covered: a.covered, layers: a.layers, bases, reasons: a.reasons });
     }
 
-    if (outside) reasons.add(MSG.outside);
     if (notHit) reasons.add(MSG.notHit);
 
     if (points.length === 0) {
@@ -355,7 +357,7 @@
       points.push({ covered: false, layers, bases: env.bases, reasons: [...rs] });
     }
     for (const p of points) (p.reasons || []).forEach(r => reasons.add(r));
-    return { points, reasons: [...reasons] };
+    return { points, reasons: [...reasons], outside };
   }
 
   function cellAt(own, x, y) {
@@ -451,8 +453,7 @@
         const cell = { covered: false, overlay: false, reasons: [], bases: [] };
         ctx.cells.push(cell);
         if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
-          cell.reasons.push(MSG.unknownCell);
-          continue;
+          continue; // off the screen: no cover is read here, and no review reason is raised
         }
         inView++;
         const a = analyzePoint(iframe, x, y, env);
@@ -580,7 +581,7 @@
       const itemReasons = [];
       if (!clipText && cs.textShadow && cs.textShadow !== 'none') itemReasons.push(MSG.shadow);
       if (el.matches(':disabled')) itemReasons.push(MSG.disabled);
-      if (clipped) itemReasons.push(MSG.clipped);
+      // v4.0.18: clipped text is measured and noted below, not sent to review.
 
       const ev = evaluateItem(el, env, own);
       const considered = ev.points.filter(p => !p.covered);
@@ -636,6 +637,8 @@
       else if (worst < required) status = 'review';
       else status = reviewReasons.length ? 'review' : 'pass';
       const notes = [...reviewReasons];
+      if (ev.outside) notes.push(MSG_OFF);
+      if (clipped) notes.push(MSG.clipped);
       if (status === 'fail') {
         const fix = suggestTextColor(worstFg, worstBg, required);
         if (fix) notes.push(`suggested text color: ${fix.hex} (${fix.ratio}:1)`);
@@ -664,26 +667,85 @@
 
   // ---------- Highlighting ----------
 
-  function ensureStyle(root) {
-    if (root.querySelector('#cc-style')) return;
-    const style = document.createElement('style');
-    style.id = 'cc-style';
-    style.textContent = `.${HL_CLASS}{outline:3px solid #e11d48 !important;outline-offset:2px !important;}`;
-    (root instanceof ShadowRoot ? root : document.head || document.documentElement).appendChild(style);
+  // v4.0.19: a red box around each failing text, with a label showing the text.
+  // The boxes are drawn on a layer of their own; the page itself is not changed.
+  const BOX_ID = 'cc-boxes';
+  let boxLayer = null;
+
+  // The part of a text box that is still visible inside every scrolling or clipping ancestor.
+  // A box never shows outside the scroll box its text sits in.
+  function visiblePart(el, r) {
+    let x1 = r.left, y1 = r.top, x2 = r.right, y2 = r.bottom;
+    for (let node = el.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = node.getBoundingClientRect();
+      x1 = Math.max(x1, c.left); y1 = Math.max(y1, c.top);
+      x2 = Math.min(x2, c.right); y2 = Math.min(y2, c.bottom);
+    }
+    return { left: x1, top: y1, width: x2 - x1, height: y2 - y1 };
   }
 
-  function highlight(on) {
-    state.failing = state.failing.filter(f => f.el.isConnected);
-    for (const el of state.marked) el.classList.remove(HL_CLASS);
-    state.marked = [];
-    if (!on) return;
+  let scrollQueued = false;
+
+  // v4.0.20: the boxes are placed in page coordinates, so they stay on the text as the page is scrolled.
+  function drawBoxes() {
+    if (!boxLayer) {
+      boxLayer = document.createElement('div');
+      boxLayer.id = BOX_ID;
+      Object.assign(boxLayer.style, {
+        position: 'absolute', left: '0px', top: '0px', width: '0px', height: '0px',
+        overflow: 'visible', pointerEvents: 'none', zIndex: '2147483646'
+      });
+      (document.documentElement || document.body).appendChild(boxLayer);
+      window.addEventListener('resize', () => { if (boxLayer) drawBoxes(); });
+      // Scroll events from inner scroll boxes do not bubble, so listen in the capture phase.
+      document.addEventListener('scroll', () => {
+        if (!boxLayer || scrollQueued) return;
+        scrollQueued = true;
+        requestAnimationFrame(() => { scrollQueued = false; drawBoxes(); });
+      }, { capture: true, passive: true });
+    }
+    const sx = window.scrollX, sy = window.scrollY;
+    boxLayer.textContent = '';
     for (const { el } of state.failing) {
       if (!el.isConnected) continue;
-      const root = el.getRootNode();
-      ensureStyle(root instanceof ShadowRoot ? root : document);
-      el.classList.add(HL_CLASS);
-      state.marked.push(el);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+      const snippet = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      let labelled = false;
+      for (const r of rects) {
+        const v = visiblePart(el, r);
+        if (v.width <= 0 || v.height <= 0) continue;
+        const box = document.createElement('div');
+        Object.assign(box.style, {
+          position: 'absolute', left: (v.left + sx - 3) + 'px', top: (v.top + sy - 3) + 'px',
+          width: (v.width + 6) + 'px', height: (v.height + 6) + 'px',
+          border: '2px solid #e11d48', boxSizing: 'border-box', background: 'rgba(225,29,72,0.06)'
+        });
+        boxLayer.appendChild(box);
+        if (!labelled) {
+          labelled = true;
+          const label = document.createElement('div');
+          label.textContent = 'Failing text: "' + snippet + '"';
+          Object.assign(label.style, {
+            position: 'absolute', left: (v.left + sx - 3) + 'px', top: (v.top + sy - 3 - 22) + 'px',
+            maxWidth: '360px', font: '12px/1.3 system-ui, sans-serif', padding: '2px 6px',
+            background: '#e11d48', color: '#fff', borderRadius: '4px', whiteSpace: 'nowrap',
+            overflow: 'hidden', textOverflow: 'ellipsis'
+          });
+          boxLayer.appendChild(label);
+        }
+      }
     }
+  }
+
+  // Boxes stay until the page is reloaded: turning this off never removes them.
+  function highlight(on) {
+    if (!on) return;
+    state.failing = state.failing.filter(f => f.el.isConnected);
+    drawBoxes();
   }
 
   // ---------- Live mode ----------
@@ -742,8 +804,9 @@
     }
     const node = m.target;
     if (node.id === 'cc-badge' || (node.closest && node.closest('#cc-badge'))) return true;
+    if (node.id === BOX_ID || (node.closest && node.closest('#' + BOX_ID))) return true;
     if (m.type === 'childList') {
-      return [...m.addedNodes, ...m.removedNodes].every(n => n.id === 'cc-style' || n.id === 'cc-badge');
+      return [...m.addedNodes, ...m.removedNodes].every(n => n.id === 'cc-style' || n.id === 'cc-badge' || n.id === BOX_ID);
     }
     return false;
   }
@@ -798,7 +861,6 @@
       clearTimeout(live.timer);
       if (live.observer) live.observer.disconnect();
       live.observer = null;
-      highlight(false);
       live.own = { fails: 0, reviews: 0 };
       live.children.clear();
       removeBadge();

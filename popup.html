@@ -10,10 +10,17 @@
       margin: 0; width: 420px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
       background: #ffffff; color: #111827;
     }
-    header, main { padding: 12px 16px; }
+    header, main, footer { padding: 12px 16px; }
     header { border-bottom: 1px solid #d1d5db; }
-    h1 { font-size: 16px; margin: 0 0 4px; }
-    p.hint { margin: 0; color: #374151; font-size: 13px; }
+    footer { border-top: 1px solid #d1d5db; font-size: 13px; color: #374151; }
+    h1 { font-size: 18px; font-weight: 800; color: #4a2c12; margin: 0 0 4px; }
+    h2 { font-size: 14px; font-weight: 700; color: #4a2c12; margin: 14px 0 4px; }
+    p.desc { margin: 0; color: #374151; font-size: 13px; }
+    p.intro { margin: 8px 0 0; color: #374151; font-size: 13px; }
+    .opt { margin-top: 10px; }
+    .opt .desc { margin: 2px 0 0 24px; font-size: 12px; color: #4b5563; }
+    .item { margin-top: 10px; }
+    .item .desc { margin: 2px 0 0; font-size: 12px; color: #4b5563; }
     button {
       font: inherit; padding: 8px 12px; border-radius: 6px; cursor: pointer;
       border: 1px solid #1f2937; background: #1f2937; color: #ffffff;
@@ -23,15 +30,15 @@
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
     label { display: flex; gap: 6px; align-items: center; }
     #status { margin-top: 10px; color: #111827; min-height: 1.4em; }
-    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
     .stat { border: 1px solid #9ca3af; border-radius: 6px; padding: 6px; text-align: center; }
     .stat b { display: block; font-size: 18px; }
     .stat.fail { border-color: #b91c1c; color: #7f1d1d; }
-    .stat.review { border-color: #92400e; color: #78350f; }
     .stat.pass { border-color: #166534; color: #14532d; }
     select { font: inherit; padding: 4px; }
-    #list { list-style: none; padding: 0; margin: 10px 0 0; max-height: 360px; overflow: auto; }
-    #list li { border: 1px solid #9ca3af; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+    /* v4.0.22: no inner scroll areas; the lists grow with their content. */
+    #list, #reviewList { list-style: none; padding: 0; margin: 10px 0 0; }
+    #list li, #reviewList li { border: 1px solid #9ca3af; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
     .badge { font-weight: 700; font-size: 12px; text-transform: uppercase; }
     .badge.fail { color: #7f1d1d; }
     .badge.review { color: #78350f; }
@@ -49,18 +56,17 @@
     <p class="hint">Checks every visible text item on the page, including iframes, against WCAG 2.2 AA. Items it cannot measure are listed as unable to determine.</p>
     <div class="row">
       <button id="scan" type="button">Scan whole page</button>
-      <button id="copy" type="button" class="secondary">Copy report</button>
-      <button id="xlsx" type="button">Download Excel report</button>
-      <button id="pdf" type="button" class="secondary">Download PDF</button>
     </div>
-    <div class="row">
-      <label><input id="highlight" type="checkbox"> Outline failures on page</label>
+    <div class="opt">
+      <label><input id="highlight" type="checkbox" checked disabled> Outline failures on page</label>
     </div>
-    <div class="row">
-      <label><input id="deep" type="checkbox"> Deep scan iframes in their own tabs (marks them red)</label>
+    <div class="opt">
+      <label><input id="deep" type="checkbox" checked> Deep scan iframes in their own tabs (marks them red)</label>
     </div>
-    <div class="row">
+    <div class="opt">
       <label><input id="live" type="checkbox"> Live re-check as page changes</label>
+    </div>
+    <div class="opt">
       <label><input id="screen" type="checkbox" checked> Check on-screen pixels (top page)</label>
     </div>
     <div id="status" role="status" aria-live="polite"></div>
@@ -68,38 +74,52 @@
 
   <main>
     <div class="summary" id="summary" hidden>
+      <div class="stat"><b id="nTotal">0</b>checked</div>
       <div class="stat pass"><b id="nPass">0</b>pass</div>
       <div class="stat fail"><b id="nFail">0</b>fail</div>
-      <div class="stat review"><b id="nReview">0</b>unable to determine</div>
-      <div class="stat"><b id="nTotal">0</b>checked</div>
     </div>
+
     <div class="row" id="filterRow" hidden>
       <label>Show
         <select id="filter">
-          <option value="problems" selected>Failing and unable to determine</option>
-          <option value="fail">Failing only</option>
-          <option value="review">Unable to determine</option>
-          <option value="covered">Hidden under other elements</option>
-          <option value="notchecked">Not checked (hidden or clipped)</option>
-          <option value="all">Everything</option>
+          <option value="fail" selected>Failing only</option>
+          <option value="pass">Passing only</option>
         </select>
       </label>
+      <button id="xlsx" type="button">Download Excel report</button>
     </div>
-    <div class="row" id="findRow" hidden>
+
+    <div class="item" id="findRow" hidden>
       <label style="flex:1">Find text
         <input id="find" type="search" placeholder="e.g. Dashboard, Top Ideas, education" style="flex:1; font: inherit; padding: 4px;">
       </label>
     </div>
-    <div class="row" id="explainRow">
-      <label style="flex:1">Explain an element (CSS selector)
-        <input id="explainSel" type="search" placeholder="e.g. svg.legend a text" style="flex:1; font: inherit; padding: 4px;">
-      </label>
+
+    <ul id="list" aria-label="Contrast results"></ul>
+
+    <h2>Unable to determine (<span id="nReview">0</span>)</h2>
+    <ul id="reviewList" aria-label="Unable to determine"></ul>
+
+    <div class="row">
+      <button id="copy" type="button" class="secondary">Copy report</button>
+      <button id="pdf" type="button" class="secondary">Download PDF</button>
+    </div>
+
+    <div class="meta" id="frameSummary" style="white-space: pre-line; margin-top: 10px;" hidden></div>
+
+    <h2>Explain an element (CSS selector)</h2>
+    <label style="flex:1">
+      <input id="explainSel" type="search" placeholder="e.g. svg.legend a text" style="flex:1; font: inherit; padding: 4px;">
+    </label>
+    <div class="row">
       <button id="explain" type="button" class="secondary">Explain</button>
     </div>
-    <pre id="explainOut" hidden style="white-space: pre-wrap; font: 12px/1.4 ui-monospace, monospace; background: #f3f4f6; padding: 8px; border-radius: 6px; max-height: 260px; overflow: auto;"></pre>
-    <div class="meta" id="frameSummary"' style="white-space: pre-line; margin-top: 10px;" hidden></div>
-    <ul id="list" aria-label="Contrast results"></ul>
+    <pre id="explainOut" hidden style="white-space: pre-wrap; font: 12px/1.4 ui-monospace, monospace; background: #f3f4f6; padding: 8px; border-radius: 6px;"></pre>
   </main>
+
+  <footer>
+    <p style="margin: 0;">Playwright integration steps will be updated soon. (Under development)</p>
+  </footer>
 
   <script src="export.js"></script>
   <script src="popup.js"></script>

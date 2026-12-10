@@ -1,4 +1,4 @@
-# Contrast Checker (Full Page), v4.0.16
+# Contrast Checker (Full Page), v4.0.25
 
 A Chrome extension that checks the color contrast of visible text on a whole page: the top page, iframes (including cross-origin frames and frames inside frames), SVG text, `<select>` values, and open shadow DOM. It works from the colors the browser actually paints, not from the CSS rules alone.
 
@@ -11,9 +11,11 @@ A Chrome extension that checks the color contrast of visible text on a whole pag
 
 ## Use
 
-1. Open the page and click the icon, then **Scan whole page**.
-2. Filter by **Failing and needs review** (the default), **Failing only**, **Needs review**, **Hidden under other elements**, or **Everything**.
-3. Optional: **Outline failures on page**, **Live re-check as page changes** (a count badge in the corner covers every frame), **Copy report**, **Download Excel report**, **Download PDF**.
+1. Open the page and click the icon. Choose the scan settings if needed.
+2. Click **Scan whole page**. Nothing is outlined or listed until you do.
+3. The results show **Fail** and **Pass**. Use **Show** to switch between them, and **Find text** to search.
+4. **Unable to determine** is listed in its own section, with the reason for each item.
+5. Failing text gets a red box that stays on the text as you scroll. Use **Download Excel report** (beside **Show**), **Download PDF** or **Copy report** to save the results.
 
 ## Statuses
 
@@ -144,6 +146,59 @@ The `test/` folder holds the earlier v2 test files (`cases.html`, `run-test.js`,
 
 - **Only real text is checked.** Icon-font characters (private-use glyphs), bullets, arrows and other symbols with no letter or digit are ignored, so they no longer produce findings. Text in HTML and SVG is checked the same way.
 
-## Changes in 4.0.16 (this release)
+## Changes in 4.0.16
 
 This repository (`contrast-checker-full-page`) is version 4.0.16. Changes from v2 include: iframe and frame-in-frame checks, Excel and PDF exports, the "Explain an element" tool, SVG text checks, and the icon and symbol filter.
+
+## Changes in 4.0.17
+
+- The whole page is swept by scrolling it, including scroll boxes and iframes. This was replaced in 4.0.18, which no longer scrolls the page.
+- Outline failures on page, Deep scan and Live re-check are on by default.
+
+## Changes in 4.0.18
+
+- **The page does not move.** Scans no longer scroll the page. Text below the fold and inside scroll boxes is measured where it sits.
+- **Off-screen text** uses the colours of its element and its ancestors. A note says that overlays off screen were not checked.
+- **Partly visible text** is checked on the part that is on screen. The rest is noted, not sent to review.
+- **Clipped text** (cut off by a scroll box) is measured and noted, not sent to review.
+- **Iframes outside the screen** are scanned in full. Their cover from the parent page is not read while they are off screen.
+- **Outline failures on page** is always on, and outlines stay until the page is reloaded.
+- **Deep scan** is on by default.
+- **Nothing shows on open.** Failures are outlined and listed only after you press Scan whole page.
+- **Live re-check** is off by default. Tick it after a scan to keep re-checking as the page changes.
+
+## Changes in 4.0.19
+
+- **A red box around each failing text**, with a label that reads "Failing text" and the start of the text. The box is drawn on a layer over the page, so the page itself is not changed. It replaces the outline around the whole element.
+- Boxes stay until the page is reloaded, and they are redrawn when the window is resized.
+
+## Changes in 4.0.20
+
+- **The boxes stay on their text while the page is scrolled.** They are placed in page coordinates and redrawn as the page or a scroll box moves.
+- **A box is cut to the visible part of its scroll box**, so it never shows outside the box its text sits in. Text scrolled out of view has no box until it comes back.
+
+## Changes in 4.0.21
+
+- Popup layout: a bold dark-brown title, a short description, a Scan options section, and a description under every control.
+- Results show Pass and Fail only. Unable to determine has its own section, with the reason for each item.
+- Total tested counts pass, fail and unable-to-determine items.
+- The Explain an element section is the last part before the footer. The footer lists the steps and a note that Playwright integration steps will be added there.
+
+## Changes in 4.0.22
+
+- All popup wording is rewritten in plainer language.
+- The results list, the unable-to-determine list and the element look-up no longer have their own scroll areas.
+- The footer shows only the note that Playwright integration steps are under development. The Steps list is removed.
+
+## Changes in 4.0.23
+
+- The description and settings are shortened to a few words each.
+
+## Changes in 4.0.24
+
+- The popup wording is restored to the original (OG) text for the hint, checkboxes, buttons, stat labels, filter, search, unable-to-determine and explain labels.
+- The footer note is kept as requested.
+
+## Changes in 4.0.25
+
+- Download Excel report now sits beside the Show dropdown. It appears with the results, after a scan.

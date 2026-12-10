@@ -130,16 +130,15 @@ async function scan() {
     const all = await chrome.webNavigation.getAllFrames({ tabId });
     const missed = all.filter(f => !scannedIds.has(f.frameId) && f.url && !f.url.startsWith('about:blank'));
 
-    if ($('highlight').checked) {
-      await runInAllFrames(on => window.__contrastHighlight(on), [true]);
-    }
+    // v4.0.18: outlines are always on, and stay until the page is reloaded.
+    await runInAllFrames(on => window.__contrastHighlight(on), [true]);
     render();
 
     const skipped = frames.filter(f => f.result.skipped).length;
     const covered = items.filter(i => i.status === 'covered').length;
     let msg = `Checked ${items.length} text items across ${frames.length} frame(s).${screenNote}`;
     if (covered) msg += ` ${covered} hidden under other elements (not checked).`;
-    if (hiddenCount) msg += ` ${hiddenCount} hidden or not displayed (not checked). Text cut off by a scroll box is reported for review instead.`;
+    if (hiddenCount) msg += ` ${hiddenCount} hidden or not displayed (not checked). Text cut off by a scroll box is measured and marked with a note.`;
     if (skipped) msg += ` ${skipped} frame(s) skipped: hidden or covered by the parent page.`;
     if (missed.length) msg += ` WARNING: ${missed.length} frame(s) could not be scanned: ${missed.map(m => m.url).join(', ')}`;
 
@@ -251,7 +250,8 @@ function render() {
   $('nPass').textContent = counts.pass;
   $('nFail').textContent = counts.fail;
   $('nReview').textContent = counts.review;
-  $('nTotal').textContent = items.length;
+  // v4.0.21: total tested = every item that got a pass, fail or unable-to-determine result.
+  $('nTotal').textContent = counts.pass + counts.fail + counts.review;
   $('summary').hidden = false;
   $('filterRow').hidden = false;
   $('findRow').hidden = false;
@@ -270,10 +270,34 @@ function emptyNote(list, text) {
   list.appendChild(p);
 }
 
+// v4.0.21: unable-to-determine items are listed apart from the Pass and Fail list, with their reasons.
+function renderReview() {
+  const list = $('reviewList');
+  list.replaceChildren();
+  const rows = items.filter(i => i.status === 'review' && matchesFind(i.text));
+  if (rows.length === 0) { emptyNote(list, findText ? `No text matching "${findText}".` : 'Nothing could not be determined.'); return; }
+  for (const item of rows) {
+    const li = document.createElement('li');
+    const sample = document.createElement('div');
+    sample.className = 'sample';
+    sample.textContent = `"${item.text}"`;
+    li.append(sample);
+    const why = document.createElement('div');
+    why.className = 'note';
+    why.textContent = (item.notes && item.notes.length) ? item.notes.join('; ') : 'the background could not be measured';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${item.kind} · ${item.size}px · ${item.selector}`;
+    li.append(why, meta);
+    list.appendChild(li);
+  }
+}
+
 function renderList() {
   const filter = $('filter').value;
   const list = $('list');
   list.replaceChildren();
+  renderReview();
 
   // v4.0.8: "Not checked" lists the skipped text with its reason, so hidden content can be found and reviewed.
   if (filter === 'notchecked') {
@@ -301,11 +325,11 @@ function renderList() {
 
   const shown = items
     .filter(i => matchesFind(i.text))
-    .filter(i => filter === 'all' || i.status === filter || (filter === 'problems' && (i.status === 'fail' || i.status === 'review')))
+    .filter(i => i.status === filter)
     .sort((a, b) => RANK[a.status] - RANK[b.status]);
 
   if (shown.length === 0) {
-    emptyNote(list, findText ? `No text matching "${findText}" for this filter. Try "Everything".` : 'Nothing to show for this filter.');
+    emptyNote(list, findText ? `No text matching "${findText}" for this filter.` : 'Nothing to show for this filter.');
     return;
   }
 
@@ -460,7 +484,7 @@ async function toggleLive() {
     const tab = await activeTab();
     tabId = tab.id;
     await ensureScanner();
-    await runInAllFrames((on, hl) => window.__contrastLive(on, hl), [$('live').checked, $('highlight').checked]);
+    await runInAllFrames((on, hl) => window.__contrastLive(on, hl), [$('live').checked, true]);
     setStatus($('live').checked ? 'Live mode on. Every frame re-checks as it changes; the badge counts all frames.' : 'Live mode off.');
   } catch (err) {
     setStatus('Live mode unavailable here: ' + err.message);
@@ -491,7 +515,8 @@ $('copy').addEventListener('click', copyReport);
 $('explain').addEventListener('click', explainElement);
 $('xlsx').addEventListener('click', () => exportReport('xlsx'));
 $('pdf').addEventListener('click', () => exportReport('pdf'));
-$('highlight').addEventListener('change', toggleHighlight);
 $('live').addEventListener('change', toggleLive);
 $('filter').addEventListener('change', renderList);
 $('find').addEventListener('input', e => { findText = e.target.value.trim().toLowerCase(); renderList(); });
+
+// v4.0.18: nothing is scanned or outlined when the popup opens. Failures show only after Scan whole page.
