@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><title>t</title>
+<style>
+ body{margin:0;font:16px sans-serif;background:#fff;color:#000}
+ header{position:fixed;top:0;left:0;right:0;height:60px;background:#fff;z-index:5}
+ .top{padding-top:80px}
+ .low{color:#ccc}
+ .spacer{height:2500px}
+ iframe{display:block;width:600px;height:400px;border:0}
+</style></head><body>
+<header><span id="hdr" style="color:#000">Header ok</span></header>
+<div class="top"><p class="low" id="vis">Visible low contrast</p></div>
+<div class="spacer"></div>
+<p class="low" id="deepmain">Deep main low contrast</p>
+<div style="height:1200px"></div>
+<iframe id="f1" src="http://127.0.0.1:8001/frame.html"></iframe>
+<div style="height:1500px"></div>
+<div id="box" style="height:200px;overflow:auto;border:1px solid #888">
+<p>Box first ok</p><div style="height:1500px"></div>
+<p class="low" id="boxdeep">Box deep low contrast</p><div style="height:300px"></div></div>
+<div style="height:600px"></div>
+<div id="outer" style="height:220px;overflow:auto;border:1px solid #888">
+<div style="height:700px"></div>
+<div id="inner" style="height:150px;overflow:auto;border:1px solid #888">
+<div style="height:500px"></div><p class="low" id="nested">Nested box deep low contrast</p></div>
+<div style="height:200px"></div></div>
+<div style="height:800px"></div>
+</body></html>
